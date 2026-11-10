@@ -101,6 +101,227 @@ paths:
           description: Invalid Fields
         '500':
           description: Internal Server Error
+  /accounts:
+    get:
+      security:
+        - Bearer: []
+      tags:
+        - Account Module
+      summary: List authenticated user's accounts
+      description: Returns only the bank accounts owned by the authenticated user. Account identifiers from this response can be used to request the corresponding transactions.
+      produces:
+        - application/json
+      responses:
+        '200':
+          description: Accounts retrieved successfully
+          schema:
+            $ref: '#/definitions/AccountListResponse'
+          examples:
+            application/json:
+              status: 200
+              message: Accounts retrieved successfully
+              body:
+                accounts:
+                  - id: account-001
+                    name: Argent Bank Checking
+                    maskedNumber: x8349
+                    balance: 2082.79
+                    balanceLabel: Available Balance
+                  - id: account-002
+                    name: Argent Bank Savings
+                    maskedNumber: x6712
+                    balance: 10928.42
+                    balanceLabel: Available Balance
+                  - id: account-003
+                    name: Argent Bank Credit Card
+                    maskedNumber: x8349
+                    balance: 184.30
+                    balanceLabel: Current Balance
+        '401':
+          description: Missing or invalid authentication token
+          schema:
+            $ref: '#/definitions/ErrorResponse'
+        '500':
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/ErrorResponse'
+  /accounts/{accountId}/transactions:
+    get:
+      security:
+        - Bearer: []
+      tags:
+        - Transaction Module
+      summary: List account transactions for a month
+      description: Returns the authenticated user's transactions for one account and one calendar month. The current month is used when month is omitted.
+      produces:
+        - application/json
+      parameters:
+        - $ref: '#/parameters/AccountId'
+        - in: query
+          name: month
+          type: string
+          pattern: '^\d{4}-(0[1-9]|1[0-2])$'
+          description: Calendar month in YYYY-MM format. Defaults to the current month.
+      responses:
+        '200':
+          description: Transactions retrieved successfully
+          schema:
+            $ref: '#/definitions/TransactionListResponse'
+          examples:
+            application/json:
+              status: 200
+              message: Transactions retrieved successfully
+              body:
+                month: '2026-07'
+                transactions:
+                  - id: transaction-001
+                    date: '2026-07-15'
+                    description: Golden Sun Bakery
+                    amount: -8.0
+                    balance: 2082.79
+                    type: Electronic
+                    category: Food
+                    note: Breakfast
+                  - id: transaction-002
+                    date: '2026-07-12'
+                    description: Argent Bank Transfer
+                    amount: 750.0
+                    balance: 2090.79
+                    type: Transfer
+                    category: Income
+                    note: Monthly transfer
+                  - id: transaction-003
+                    date: '2026-07-08'
+                    description: Metro City Transport
+                    amount: -42.5
+                    balance: 1340.79
+                    type: Card payment
+                    category: Transportation
+                    note: Monthly transport pass
+                  - id: transaction-004
+                    date: '2026-07-03'
+                    description: Green Market
+                    amount: -64.2
+                    balance: 1383.29
+                    type: Card payment
+                    category: Food
+                    note: Weekly groceries
+        '400':
+          description: Invalid account identifier or month parameter
+          schema:
+            $ref: '#/definitions/ErrorResponse'
+        '401':
+          description: Missing or invalid authentication token
+          schema:
+            $ref: '#/definitions/ErrorResponse'
+        '403':
+          description: The authenticated user does not own this account
+          schema:
+            $ref: '#/definitions/ErrorResponse'
+        '404':
+          description: Account not found
+          schema:
+            $ref: '#/definitions/ErrorResponse'
+        '500':
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/ErrorResponse'
+  /accounts/{accountId}/transactions/{transactionId}:
+    get:
+      security:
+        - Bearer: []
+      tags:
+        - Transaction Module
+      summary: Get transaction details
+      description: Returns the complete details of one transaction belonging to an account owned by the authenticated user.
+      produces:
+        - application/json
+      parameters:
+        - $ref: '#/parameters/AccountId'
+        - $ref: '#/parameters/TransactionId'
+      responses:
+        '200':
+          description: Transaction details retrieved successfully
+          schema:
+            $ref: '#/definitions/TransactionResponse'
+        '400':
+          description: Invalid account or transaction identifier
+          schema:
+            $ref: '#/definitions/ErrorResponse'
+        '401':
+          description: Missing or invalid authentication token
+          schema:
+            $ref: '#/definitions/ErrorResponse'
+        '403':
+          description: The authenticated user does not own this account
+          schema:
+            $ref: '#/definitions/ErrorResponse'
+        '404':
+          description: Account or transaction not found
+          schema:
+            $ref: '#/definitions/ErrorResponse'
+        '500':
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/ErrorResponse'
+    patch:
+      security:
+        - Bearer: []
+      tags:
+        - Transaction Module
+      summary: Update transaction metadata
+      description: Adds, changes or clears the editable category and note of a transaction. Financial transaction fields cannot be modified. Send null to remove a category or note.
+      consumes:
+        - application/json
+      produces:
+        - application/json
+      parameters:
+        - $ref: '#/parameters/AccountId'
+        - $ref: '#/parameters/TransactionId'
+        - in: body
+          name: body
+          description: Editable transaction metadata. At least one property is required.
+          required: true
+          schema:
+            $ref: '#/definitions/TransactionUpdate'
+      responses:
+        '200':
+          description: Transaction metadata updated successfully
+          schema:
+            $ref: '#/definitions/TransactionResponse'
+        '400':
+          description: Invalid identifier, empty payload or unsupported field
+          schema:
+            $ref: '#/definitions/ErrorResponse'
+        '401':
+          description: Missing or invalid authentication token
+          schema:
+            $ref: '#/definitions/ErrorResponse'
+        '403':
+          description: The authenticated user does not own this account
+          schema:
+            $ref: '#/definitions/ErrorResponse'
+        '404':
+          description: Account or transaction not found
+          schema:
+            $ref: '#/definitions/ErrorResponse'
+        '500':
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/ErrorResponse'
+parameters:
+  AccountId:
+    in: path
+    name: accountId
+    type: string
+    required: true
+    description: Unique account identifier returned by GET /accounts for the authenticated user.
+  TransactionId:
+    in: path
+    name: transactionId
+    type: string
+    required: true
+    description: Unique identifier of a transaction in the selected account.
 securityDefinitions:
   Bearer:
     type: apiKey
@@ -156,3 +377,159 @@ definitions:
     properties:
       userName:
         type: string
+  Account:
+    type: object
+    required:
+      - id
+      - name
+      - maskedNumber
+      - balance
+      - balanceLabel
+    properties:
+      id:
+        type: string
+        example: account-001
+      name:
+        type: string
+        example: Argent Bank Checking
+      maskedNumber:
+        type: string
+        example: x3448
+      balance:
+        type: number
+        format: double
+        example: 48098.43
+      balanceLabel:
+        type: string
+        example: Available balance
+  AccountListResponse:
+    type: object
+    required:
+      - status
+      - message
+      - body
+    properties:
+      status:
+        type: integer
+        example: 200
+      message:
+        type: string
+        example: Accounts retrieved successfully
+      body:
+        type: object
+        required:
+          - accounts
+        properties:
+          accounts:
+            type: array
+            items:
+              $ref: '#/definitions/Account'
+  Transaction:
+    type: object
+    required:
+      - id
+      - date
+      - description
+      - amount
+      - balance
+      - type
+    properties:
+      id:
+        type: string
+      date:
+        type: string
+        format: date
+        example: '2020-02-27'
+      description:
+        type: string
+        example: Golden Sun Bakery
+      amount:
+        type: number
+        format: double
+        description: Signed transaction amount. Debits are negative and credits are positive.
+        example: -8.0
+      balance:
+        type: number
+        format: double
+        description: Account balance immediately after the transaction.
+        example: 298.0
+      type:
+        type: string
+        example: Electronic
+      category:
+        type: string
+        x-nullable: true
+        example: Food
+      note:
+        type: string
+        x-nullable: true
+        example: Weekly groceries
+  TransactionUpdate:
+    type: object
+    minProperties: 1
+    additionalProperties: false
+    properties:
+      category:
+        type: string
+        x-nullable: true
+        description: User-defined category. Set to null to remove it.
+        maxLength: 100
+      note:
+        type: string
+        x-nullable: true
+        description: User-defined note. Set to null to remove it.
+        maxLength: 500
+  TransactionListResponse:
+    type: object
+    required:
+      - status
+      - message
+      - body
+    properties:
+      status:
+        type: integer
+        example: 200
+      message:
+        type: string
+        example: Transactions retrieved successfully
+      body:
+        type: object
+        required:
+          - month
+          - transactions
+        properties:
+          month:
+            type: string
+            pattern: '^\d{4}-(0[1-9]|1[0-2])$'
+            example: '2020-02'
+          transactions:
+            type: array
+            items:
+              $ref: '#/definitions/Transaction'
+  TransactionResponse:
+    type: object
+    required:
+      - status
+      - message
+      - body
+    properties:
+      status:
+        type: integer
+        example: 200
+      message:
+        type: string
+        example: Transaction retrieved successfully
+      body:
+        $ref: '#/definitions/Transaction'
+  ErrorResponse:
+    type: object
+    required:
+      - status
+      - message
+    properties:
+      status:
+        type: integer
+        example: 400
+      message:
+        type: string
+        example: Invalid request
